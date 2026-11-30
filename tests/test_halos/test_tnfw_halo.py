@@ -3,7 +3,8 @@ from lenstronomy.Cosmo.lens_cosmo import LensCosmo as LensCosmoLenstronomy
 
 from pyHalo.Halos.HaloModels.TNFW import TNFWSubhalo, TNFWFieldHalo
 from pyHalo.Halos.concentration import ConcentrationDiemerJoyce
-from pyHalo.Halos.tidal_truncation import TruncationRoche
+from pyHalo.Halos.tidal_truncation import TruncationRoche, TruncationGalacticusZinfall, TruncationGalacticusApproxCDM
+from pyHalo.Halos.galacticus_truncation.transfer_function_density_profile import compute_r_te_and_f_t
 from astropy.cosmology import FlatLambdaCDM
 from pyHalo.Halos.lens_cosmo import LensCosmo
 from pyHalo.Cosmology.cosmology import Cosmology
@@ -273,6 +274,27 @@ class TestTNFWHalos(object):
         mass3d_analytic = np.trapezoid(4*np.pi*density * r**2, r)
         npt.assert_almost_equal(mass3d/ tnfw_subhalo.mass_3d('r200'),1, 2)
         npt.assert_almost_equal(mass3d / mass3d_analytic, 1, 2)
+
+    def test_galacticus_bound_mass_matches_profile(self):
+        # the mass loss is stochastic; bound_mass_galacticus_definition and the truncated profile must use the
+        # same draw, whichever one is evaluated first
+        np.random.seed(1)
+        for truncation_class in [TruncationGalacticusZinfall(self.lens_cosmo, 6.0),
+                                 TruncationGalacticusApproxCDM(self.lens_cosmo)]:
+            for read_label_first in [True, False]:
+                for unique_tag in range(10):
+                    halo = TNFWSubhalo(10 ** 8, 0.0, 0.0, None, self.zhalo, True, self.lens_cosmo, {},
+                                       truncation_class, self.concentration_class, unique_tag)
+                    halo.set_infall_redshift(3.0)
+                    if read_label_first:
+                        m_bound = halo.bound_mass_galacticus_definition
+                        rt = halo.profile_args[1]
+                    else:
+                        rt = halo.profile_args[1]
+                        m_bound = halo.bound_mass_galacticus_definition
+                    r_te, f_t = compute_r_te_and_f_t(m_bound, halo.mass, halo.nfw_params[2], halo.c)
+                    npt.assert_almost_equal(rt / r_te, 1.0)
+                    npt.assert_almost_equal(halo.rescale_norm / f_t, 1.0)
 
     def test_fieldhalo_simple_setup(self):
 
