@@ -358,7 +358,10 @@ class TNFWSubhalo(TNFWFieldHalo):
         See documentation in base class (Halos/halo_base.py)
         """
         if not hasattr(self, '_profile_args'):
-            if self._truncation_class.name == 'TruncationGalacticus':
+            # draw the bound mass once and cache it, so the profile and bound_mass_galacticus_definition agree
+            if self._truncation_class.name in ['TruncationGalacticus',
+                                               'TruncationGalacticusZinfall',
+                                               'TruncationGalacticusApproxCDM']:
                 mbound = self.bound_mass_galacticus_definition
                 truncation_radius_kpc = self._truncation_class.truncation_radius_from_bound_mass(self, mbound)
             else:
